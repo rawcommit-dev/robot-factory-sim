@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORMA-6 Factory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="style.css">
+<style>
+.labels{position:absolute;inset:0;pointer-events:none}
+.lbl{font:500 11.5px/1.25 "IBM Plex Sans",sans-serif;color:var(--ink);background:color-mix(in srgb,var(--panel) 78%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:7px;padding:3px 8px;white-space:nowrap;transform:translateY(-6px);text-align:center}
+.lbl b{display:block;font:600 11.5px "IBM Plex Mono",monospace}
+.lbl span{color:var(--mute);font-size:11px}
+.lbl.busy{border-color:var(--acc)}.lbl.busy span{color:var(--acc)}
+.kpis{pointer-events:auto;display:flex;gap:0;flex:none;background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:5px 6px}
+.kpis div{padding:0 9px;text-align:center;border-right:1px solid var(--line)}.kpis div:last-child{border-right:0}
+.kpis b{display:block;font:600 16px/1.2 "IBM Plex Mono",monospace}.kpis small{color:var(--mute);font-size:11px;white-space:nowrap}
+.palette{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.palette .b{min-height:38px;font-size:13px;text-align:left}
+.props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.props label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.props label.ck{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
+.props input:not([type=checkbox]),.props select{font:500 14px "IBM Plex Sans",sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);min-height:36px;padding:0 10px;width:100%}
+.err{color:var(--bad);font-size:13px;margin:0}
+kbd{font:12px "IBM Plex Mono",monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--soft)}
+.ub{display:inline-block;width:60px;height:8px;border-radius:4px;background:var(--line);overflow:hidden;vertical-align:middle;margin-right:6px}.ub i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.hud .icon[aria-pressed=false]{opacity:.55}
+@media(max-width:1300px){.kpis small{display:none}.kpis b{font-size:14px}.kpis div{padding:0 7px}}
+@media(max-width:760px){.kpis div:nth-child(3){display:none}}
+.lbl{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="cell" id="cell">
+    <div class="loading" id="loading">Loading robot model…</div>
+    <div class="hud">
+      <div><h1>FORMA-6 Factory</h1><p>Robots, rail, CNC machines, conveyors and vision on one floor · drag &amp; drop · scripted</p>
+        <nav class="nav"><a href="index.html">Desk cell</a><a href="factory.html" aria-current="page">Factory</a></nav></div>
+      <div class="right">
+        <div class="kpis" aria-label="Production counters"><div title="Produced"><b id="kProduced">0</b><small>produced</small></div><div title="Rejected"><b id="kRejected">0</b><small>rejected</small></div><div title="Per hour"><b id="kRate">0</b><small>per hour</small></div><div title="Simulated time"><b id="kTime">00:00</b><small>sim time</small></div></div>
+        <button class="icon" id="labels" aria-pressed="true" title="Show or hide machine labels">Labels</button>
+        <button class="icon" id="cinema" title="Cinema mode: auto-orbit, UI hidden (Esc to exit)">🎬<span class="t"> Cinema</span></button>
+        <div class="state" id="state"><span class="dot" id="dot"></span><span id="stateTxt">Ready</span></div>
+      </div>
+    </div>
+    <div class="fault" id="fault"></div>
+  </section>
+
+  <aside class="pend">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="build">Build</button>
+      <button role="tab" aria-selected="false" data-t="script">Script</button>
+      <button role="tab" aria-selected="false" data-t="stats">Stats</button>
+      <button role="tab" aria-selected="false" data-t="api">API</button>
+    </div>
+
+    <div class="tab on" id="t-build">
+      <h2>Scenario</h2>
+      <div class="row"><select id="scenario" aria-label="Scenario"></select><button class="b pri" id="loadScenario">Load</button></div>
+      <p class="note">Loading a scenario replaces the layout and puts its program in the editor.</p>
+      <h2>Add equipment</h2>
+      <div class="palette" id="palette"></div>
+      <h2>Selected</h2>
+      <div id="selProps"></div>
+      <div class="row" style="margin-top:6px"><button class="b" id="clearAll">Clear floor</button></div>
+    </div>
+
+    <div class="tab" id="t-script">
+      <div class="row">
+        <select id="lang" aria-label="Language" style="flex:none"><option value="js">JavaScript</option><option value="py">Python</option></select>
+        <select id="examples" aria-label="Example program"></select>
+        <button class="b" id="loadEx">Open</button>
+      </div>
+      <textarea id="code"></textarea>
+      <div class="row">
+        <button class="b pri" id="run">▶ Run</button>
+        <button class="b" id="stop" disabled>■ Stop</button>
+        <button class="b" id="reset">Reset cell</button>
+        <button class="b" data-cinema title="Cinema mode: auto-orbit, UI hidden (C / Esc)">🎬 Cinema</button>
+        <label class="sp">Speed <select id="tscale" style="flex:none"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </div>
+
+    <div class="tab" id="t-stats">
+      <p class="note">Utilization = share of simulated time the robot was moving or the machine was working.</p>
+      <div class="scroll"><table><thead><tr><th>Equipment</th><th>Status</th><th class="n">Utilization</th></tr></thead><tbody id="statRows"></tbody></table></div>
+    </div>
+
+    <div class="tab" id="t-api">
+      <p class="note">Every machine is a variable named as on the Build tab. Coordinates are world millimetres; the tool points down by default (<code>rx:180, ry:0</code>). Every motion returns a promise: <code>await</code> it, or run several at once with <code>Promise.all</code> (Python: <code>asyncio.gather</code>).</p>
+      <dl class="ref">
+        <dt>robot.pick(part)</dt><dd>Approach from above, grip (orientation chosen automatically), lift. <code>part</code> is any part object from a tray, conveyor or machine.</dd>
+        <dt>robot.place(target)</dt><dd>Lower the held part onto a target <code>{x, y, z, rz}</code> (z = surface height) or on top of another part, release, lift.</dd>
+        <dt>robot.drop(target)</dt><dd>Release the part 10 mm above the target (for bins).</dd>
+        <dt>robot.near(point) · robot.railTo(pos)</dt><dd>Rail robots: drive the carriage next to a point (safely retracting the arm first) or to a rail position.</dd>
+        <dt>robot.moveJ · moveL · moveRel · home · retreat</dt><dd>Same motions as the desk cell, in world coordinates. <code>retreat()</code> lifts, pulls in and goes home.</dd>
+        <dt>robot.open(w) · close() · holding · width · pose() · joints()</dt><dd>Gripper and state.</dd>
+        <dt>cnc.openDoor() · closeDoor() · start(sec) · done()</dt><dd><code>start</code> needs a closed door and a part in the fixture; without <code>await</code> the machine runs in the background. <code>cnc.fixture()</code>, <code>cnc.part</code>, <code>cnc.state</code>, <code>cnc.door</code>.</dd>
+        <dt>conveyor.waitPart() · next() · dropPoint()</dt><dd>Infeed: wait for a part at the end sensor. Outfeed: where to put parts; <code>count</code> = parts sent out.</dd>
+        <dt>line.arrive(i) · release(i) · station(i)</dt><dd>Assembly line with gates: wait for a product to stop at gate <code>i</code>, then let it go.</dd>
+        <dt>vision.nest() · check()</dt><dd>Put a part on the nest and inspect it: returns <code>{ok, part}</code>. Unmachined or defective parts fail.</dd>
+        <dt>tray.waitPart() · next() · count</dt><dd>Parts tray; the operator refills it when empty.</dd>
+        <dt>pallet.slot(i) · count · capacity · full</dt><dd>Place targets in a cols × rows × layers pattern.</dd>
+        <dt>bin.dropPoint() · count</dt><dd>Reject bin.</dd>
+        <dt>cell.parts() · cell.items() · cell.stats() · cell.time</dt><dd>Whole-cell information.</dd>
+        <dt>await sleep(ms) · log(...)</dt><dd>Pause (simulated time) and print.</dd>
+      </dl>
+      <h2>Safety (like a real cell)</h2>
+      <p class="note">Collisions of any robot with machines, the floor, parts or another robot, a door closing on a robot, unreachable poses and joint limits put the whole cell into a protective stop.</p>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="kin.js"></script>
+<script src="model.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module" src="factory.js"></script>
+</body>
+</html>

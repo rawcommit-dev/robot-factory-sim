@@ -1,0 +1,116 @@
+/* VOICE: precise lab instrument, calm, technical — the robot's own teach pendant.
+   IDEA: a teach pendant beside a work cell: big live 3D cell, controller panel at the side.
+   PICTURE: the robot cell itself (white arm, teal joint LEDs) fills the left.
+   COLOUR and TYPE: white/graphite of the arm, one teal accent from its LEDs, red only for faults; IBM Plex Sans + Plex Mono for code.
+   LAYOUT: cell left, pendant right with tabs; stacks under 900px (cell, then pendant). */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0f2,#0f1214);--panel:light-dark(#ffffff,#171b1e);--ink:light-dark(#14181b,#e7eaec);--mute:light-dark(#5d666d,#98a2a9);
+--line:light-dark(#dde1e4,#2a3034);--soft:light-dark(#f4f6f7,#1d2226);--acc:light-dark(#0d8f84,#2dd4bf);--accink:light-dark(#ffffff,#05201d);
+--bad:light-dark(#c2312b,#ff6b63);--badbg:light-dark(#fdecea,#3a1513);--ok:light-dark(#1d7f4f,#5bd69a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:100vh}
+.cell{position:relative;overflow:hidden}
+.cell canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.hud h1{margin:0;font-size:22px;line-height:1.1;font-weight:700}
+.hud p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.state{pointer-events:auto;display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.run{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.dot.err{background:var(--bad)}
+.readout{position:absolute;left:16px;bottom:14px;right:16px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.readout span{background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12px/1.4 "IBM Plex Mono",monospace;white-space:nowrap}
+.fault{position:absolute;left:50%;top:64px;transform:translateX(-50%);max-width:min(560px,90%);background:var(--badbg);color:var(--bad);border:1px solid var(--bad);border-radius:10px;padding:10px 14px;font-size:14px;display:none}
+.fault.on{display:block}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+.pend{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;height:100vh}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1;appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);font:500 14px "IBM Plex Sans",sans-serif;padding:12px 8px;cursor:pointer;min-height:44px;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tab{display:none;flex:1;overflow:auto;padding:14px 16px;flex-direction:column;gap:10px}
+.tab.on{display:flex}
+.tab>*{flex-shrink:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button.b,select,input[type=number]{font:500 14px "IBM Plex Sans",sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);min-height:40px;padding:0 12px}
+button.b{cursor:pointer}button.b:hover{border-color:var(--acc)}
+button.b.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select{flex:1}
+.CodeMirror{height:300px;border:1px solid var(--line);border-radius:8px;font:13px/1.5 "IBM Plex Mono",monospace;background:var(--soft);color:var(--ink)}
+.CodeMirror-gutters{background:var(--soft);border-right:1px solid var(--line)}
+.CodeMirror-linenumber{color:var(--mute)}.CodeMirror-cursor{border-left-color:var(--ink)}
+.cm-s-default .cm-keyword{color:light-dark(#8a3ffc,#c4a5ff)}.cm-s-default .cm-number{color:light-dark(#0f62fe,#82cfff)}
+.cm-s-default .cm-string{color:light-dark(#1d7f4f,#7ee2a8)}.cm-s-default .cm-comment{color:var(--mute)}
+.cm-s-default .cm-def,.cm-s-default .cm-variable-2{color:light-dark(#005d5d,#3ddbd9)}.cm-s-default .cm-property{color:var(--ink)}
+.CodeMirror-selected{background:color-mix(in srgb,var(--acc) 22%,transparent)!important}
+.log{flex:1;min-height:120px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12px/1.55 "IBM Plex Mono",monospace;overflow:auto;white-space:pre-wrap}
+.log .e{color:var(--bad)}.log .t{color:var(--mute)}.log .o{color:var(--ok)}
+label.sp{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.jog{display:grid;grid-template-columns:34px minmax(0,1fr) 64px;gap:6px 10px;align-items:center;font-size:13px}
+.jog b{font-weight:600}
+.jog output{font:12px "IBM Plex Mono",monospace;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:28px}
+.pad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pad button{min-height:40px}
+h2{font-size:15px;margin:8px 0 0}
+.note{font-size:13px;color:var(--mute);margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tfoot td{font-weight:700}
+code{font:12.5px "IBM Plex Mono",monospace;background:var(--soft);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre{font:12px/1.5 "IBM Plex Mono",monospace;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:0}
+.ref dt{font:12.5px "IBM Plex Mono",monospace;margin-top:8px;color:var(--acc)}
+.ref dd{margin:2px 0 0;font-size:13px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:st}
+.steps li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px 8px;counter-increment:st}
+.steps li::before{content:counter(st);font:600 12px "IBM Plex Mono",monospace;color:var(--mute);text-align:center}
+.steps li.cur{border-color:var(--acc)}
+.steps .lbl{font-size:13px;line-height:1.35}.steps .lbl small{display:block;color:var(--mute);font:11.5px "IBM Plex Mono",monospace}
+.steps .act{display:flex;gap:4px}.steps .act button{min-height:32px;min-width:32px;padding:0 6px;font-size:13px}
+.steps .spd{width:64px;min-height:32px;font-size:13px;padding:0 6px}
+.steps:empty::after{content:"No steps yet. Put the robot in a pose and press “+ Point”.";color:var(--mute);font-size:13px;padding:8px 2px}
+.seg{gap:6px}.seg .b{min-height:36px;font-size:13px;padding:0 10px}.seg .b.on{border-color:var(--acc);color:var(--ink);box-shadow:inset 0 -2px 0 var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.legend button{display:flex;align-items:center;gap:6px;font:500 12.5px "IBM Plex Sans",sans-serif;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--ink);cursor:pointer;min-height:30px}
+.legend button i{width:10px;height:10px;border-radius:50%}
+.legend button[aria-pressed=false]{opacity:.45}
+.chart{position:relative;height:230px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.chart .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:12px/1.45 "IBM Plex Mono",monospace;display:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:2}
+.chart .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;margin:0;color:var(--mute);font-size:13px}
+.bars{display:grid;grid-template-columns:34px minmax(0,1fr) 48px;gap:5px 10px;align-items:center;font-size:13px}
+.bars .bt{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bars .bt i{display:block;height:100%;border-radius:5px;background:var(--acc);transition:width .1s}
+.bars .bt i.hi{background:light-dark(#d97706,#f59e0b)}.bars .bt i.over{background:var(--bad)}
+.bars output{font:12px "IBM Plex Mono",monospace;text-align:right}
+.st-ok{color:var(--ok)}.st-warn{color:light-dark(#b45309,#f59e0b)}.st-bad{color:var(--bad)}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.cell{height:58vh}.pend{height:auto;border-left:0;border-top:1px solid var(--line)}.tab{overflow:visible}}
+@media(max-width:600px){table{font-size:12.5px}.hud p{display:none}}
+/* shared additions: page nav, cinema mode */
+.hud .nav{pointer-events:auto;display:flex;gap:4px;margin-top:8px;background:color-mix(in srgb,var(--panel) 80%,transparent);border:1px solid var(--line);border-radius:999px;padding:3px;width:max-content;backdrop-filter:blur(8px)}
+.hud .nav a{font:500 13px "IBM Plex Sans",sans-serif;color:var(--mute);text-decoration:none;padding:5px 12px;border-radius:999px}
+.hud .nav a[aria-current=page]{background:var(--acc);color:var(--accink)}
+.hud .right{display:flex;gap:8px;align-items:center;pointer-events:auto}
+.hud .icon{pointer-events:auto;display:flex;gap:6px;align-items:center;background:color-mix(in srgb,var(--panel) 80%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:500 13px "IBM Plex Sans",sans-serif;color:var(--ink);cursor:pointer;min-height:34px}
+.hud .icon:hover{border-color:var(--acc)}
+.state{backdrop-filter:blur(8px);background:color-mix(in srgb,var(--panel) 80%,transparent)}
+body.cinema .app{grid-template-columns:1fr}
+body.cinema .pend,body.cinema .readout,body.cinema .hud .nav,body.cinema .hud p,body.cinema .labels{display:none!important}
+body.cinema .cell{height:100vh}
+body.cinema .hud .icon{opacity:.35}body.cinema .hud .icon:hover{opacity:1}
+
+/* responsive HUD: never let text spill out of its pill */
+.hud{z-index:3;flex-wrap:wrap}
+.hud>div:first-child{min-width:0}
+.hud h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .right{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.hud .icon,.state,.hud .nav a{white-space:nowrap}
+.labels{z-index:1}
+.fault{z-index:4}
+@media(max-width:1200px){.hud p{display:none}}
+@media(max-width:760px){.hud{left:10px;right:10px;top:10px;gap:8px}.hud h1{font-size:18px}.hud .icon{padding:5px 10px;min-height:32px}.hud .icon .t{display:none}.state{padding:5px 10px}}

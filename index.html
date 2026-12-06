@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORMA-6 Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <section class="cell" id="cell">
+    <div class="loading" id="loading">Loading robot model…</div>
+    <div class="hud">
+      <div><h1>FORMA-6</h1><p>Desktop 6-axis arm · 470 mm reach to flange · simulator</p>
+        <nav class="nav"><a href="index.html" aria-current="page">Desk cell</a><a href="factory.html">Factory</a></nav></div>
+      <div class="right"><button class="icon" id="cinema" title="Cinema mode: auto-orbit, UI hidden (Esc to exit)">🎬<span class="t"> Cinema</span></button>
+      <div class="state" id="state"><span class="dot" id="dot"></span><span id="stateTxt">Ready</span></div></div>
+    </div>
+    <div class="fault" id="fault"></div>
+    <div class="readout" id="readout"></div>
+  </section>
+
+  <aside class="pend">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="script">Script</button>
+      <button role="tab" aria-selected="false" data-t="teach">Teach</button>
+      <button role="tab" aria-selected="false" data-t="jog">Jog</button>
+      <button role="tab" aria-selected="false" data-t="load">Loads</button>
+      <button role="tab" aria-selected="false" data-t="api">API</button>
+    </div>
+
+    <div class="tab on" id="t-script">
+      <div class="row">
+        <select id="lang" aria-label="Language" style="flex:none"><option value="js">JavaScript</option><option value="py">Python</option></select>
+        <select id="examples" aria-label="Examples"></select>
+        <button class="b" id="loadEx">Open</button>
+      </div>
+      <textarea id="code"></textarea>
+      <div class="row">
+        <button class="b pri" id="run">▶ Run</button>
+        <button class="b" id="stop" disabled>■ Stop</button>
+        <button class="b" id="reset">Reset scene</button>
+        <button class="b" data-cinema title="Cinema mode: auto-orbit, UI hidden (C / Esc)">🎬 Cinema</button>
+        <label class="sp">Speed <select id="tscale" style="flex:none"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </div>
+
+    <div class="tab" id="t-teach">
+      <p class="note">Teach by demonstration: put the robot in the pose you want (drag the teal TCP handle in 3D or move the joints on the “Jog” tab) and record steps. The step program runs on the same controller as scripts.</p>
+      <div class="row">
+        <button class="b pri" id="addJ">+ Point moveJ</button>
+        <button class="b" id="addL">+ Point moveL</button>
+      </div>
+      <div class="row">
+        <button class="b" id="addOpen">+ Open gripper</button>
+        <button class="b" id="addClose">+ Close gripper</button>
+        <button class="b" id="addWait">+ Wait</button>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <div class="row">
+        <button class="b pri" id="playSteps">▶ Play</button>
+        <label class="sp"><input type="checkbox" id="loopSteps"> loop</label>
+        <button class="b" id="clearSteps">Clear</button>
+      </div>
+      <div class="row">
+        <button class="b" id="stepsToJs">To script: JavaScript</button>
+        <button class="b" id="stepsToPy">To script: Python</button>
+      </div>
+    </div>
+
+    <div class="tab" id="t-load">
+      <p class="note">Loads from the last program run: torque at each joint including gravity, accelerations and rotor inertia, and how much of the motor capability that uses at the current speed. Link masses are estimates for the recommended build.</p>
+      <div class="jog"><b>Load</b><input type="range" id="payload" min="0" max="1" step="0.05" value="0" aria-label="Extra payload in the gripper"><output id="payloado">+0 kg</output></div>
+      <div class="row seg" role="group" aria-label="Metric">
+        <button class="b on" data-m="util">Motor load, %</button>
+        <button class="b" data-m="spd">Joint speed, °/s</button>
+        <button class="b" data-m="tau">Torque, N·m</button>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="chart"><canvas id="chartCv"></canvas><div class="tip" id="tip"></div><p class="empty" id="chartEmpty">Run a script or a taught program — charts will appear here.</p></div>
+      <h2>Peaks for the run</h2>
+      <div class="scroll"><table id="peaks"><thead><tr><th>Axis</th><th class="n">Torque, N·m</th><th class="n">Motor, %</th><th class="n">°/s</th><th class="n">rpm</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+      <h2>Now</h2>
+      <div class="bars" id="liveBars"></div>
+      <h2>Drives used in the calculation</h2>
+      <div class="scroll"><table><thead><tr><th>Axis</th><th>Motor</th><th>Reducer</th><th class="n">Max output</th></tr></thead><tbody id="drives"></tbody></table></div>
+    </div>
+
+    <div class="tab" id="t-jog">
+      <p class="note">Manual control (like a teach pendant). Not available while a script is running.</p>
+      <div class="jog" id="jog"></div>
+      <h2>Cartesian TCP steps</h2>
+      <div class="row"><label class="sp">Step <select id="step" style="flex:none"><option>1</option><option selected>10</option><option>50</option></select> mm / °</label></div>
+      <div class="pad" id="cpad"></div>
+      <h2>Gripper</h2>
+      <div class="jog"><b>G</b><input type="range" id="gw" min="0" max="60" step="1" value="40"><output id="gwo">40 mm</output></div>
+      <div class="row">
+        <button class="b" id="toHome">Home</button>
+        <button class="b" id="toggleHandle">TCP handle: on</button>
+        <button class="b" id="copyJ">Insert moveJ into script</button>
+        <button class="b" id="copyL">Insert moveL into script</button>
+      </div>
+    </div>
+
+    <div class="tab" id="t-api">
+      <p class="note">A script is asynchronous JavaScript. Wait for every motion with <code>await</code>. Units: mm and degrees. Pose: <code>{x, y, z, rx, ry, rz}</code> — TCP position (centre between the gripper pads) and tool RPY angles; <code>rx:180</code> means the gripper points down.</p>
+      <dl class="ref">
+        <dt>Python</dt><dd>Same functions and names (<code>robot.moveJ</code>, <code>gripper.close</code>…), options are keyword arguments: <code>await robot.moveL(dict(x=200, y=0, z=80, rx=180), speed=100)</code>. Objects are dicts with dot access: <code>o.x</code>, <code>o.size.z</code>. Python loads on first run (~10 MB).</dd>
+        <dt>await robot.moveJ(target, {speed, accel})</dt><dd>Joint-space motion. <code>target</code> is an array of 6 angles or a pose. speed/accel in % (default 100). All joints start and finish together (trapezoidal velocity).</dd>
+        <dt>await robot.moveL(pose, {speed, accel})</dt><dd>Straight-line TCP motion, speed in mm/s (default 250). Slows down near singularities; errors on a configuration change.</dd>
+        <dt>await robot.moveRel({dx, dy, dz, drz}, opts)</dt><dd>Linear offset from the current pose in the base frame.</dd>
+        <dt>await robot.home()</dt><dd>moveJ to the home pose.</dd>
+        <dt>robot.joints() · robot.pose()</dt><dd>Current joint angles and TCP pose.</dd>
+        <dt>robot.ik(pose) · robot.fk(joints)</dt><dd>Inverse/forward kinematics. ik returns null if the pose is unreachable.</dd>
+        <dt>await gripper.open(width = 60)</dt><dd>Open to a width, mm.</dd>
+        <dt>await gripper.close()</dt><dd>Close until contact. Returns <code>{width, holding}</code>.</dd>
+        <dt>gripper.width · gripper.holding</dt><dd>Current width and whether an object is held.</dd>
+        <dt>await sleep(ms)</dt><dd>Pause.</dd>
+        <dt>log(...)</dt><dd>Print to the console.</dd>
+        <dt>sim.objects()</dt><dd>Simulator only: list of objects <code>{id, name, color, shape, x, y, z, size:{x,y,z}, yaw}</code> (z is the centre). On the real robot a camera/vision module with the same format replaces it.</dd>
+        <dt>sim.zones()</dt><dd>Simulator only: colored zones on the table <code>{name, color, x, y}</code>.</dd>
+      </dl>
+      <h2>Safety checks (like a real controller)</h2>
+      <p class="note">Joint limits, per-axis max speed and acceleration, collisions with the table, the base and objects, unreachable poses — the program stops with an error. Joint limits (°): J1 ±170, J2 ±100, J3 −135…150, J4 ±180, J5 ±120, J6 ±360.</p>
+    </div>
+
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="kin.js"></script>
+<script src="model.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
