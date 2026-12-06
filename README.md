@@ -2,6 +2,8 @@
 
 **Build a small robotic factory on a grid, script it in JavaScript or Python, and watch it run. No install, no backend: it is just one static web page.**
 
+[![Visits](https://hits.sh/rawcommit-dev.github.io/robot-factory-sim.svg?view=total&label=demo%20visits&color=14b8a6)](https://hits.sh/rawcommit-dev.github.io/robot-factory-sim/)
+
 [**▶ Live demo**](https://rawcommit-dev.github.io/robot-factory-sim/) · [Factory](https://rawcommit-dev.github.io/robot-factory-sim/factory.html) · [Desk cell](https://rawcommit-dev.github.io/robot-factory-sim/index.html)
 
 ![CNC machine tending: a robot on a linear rail serving two CNC machines](docs/factory_tending.jpg)
