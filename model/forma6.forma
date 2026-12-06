@@ -1,0 +1,149 @@
+# ==========================================================
+#  FORMA-6 — desktop 6-axis arm, cobot styling
+#  Units mm, Z-up. Kinematics (shared with the simulator):
+#    J1  z-axis at origin
+#    J2  y-axis at (0,0,D1)        upper arm along +Z, length L2
+#    J3  y-axis at (0,0,L2)        forearm along +X
+#    J4  x-axis at (A4,0,0)        roll
+#    J5  y-axis at (L3-A4,0,0)     wrist centre
+#    J6  x-axis at wrist centre    flange face at D6, TCP at D6+TOOL
+#  Joint zero = upper arm vertical, forearm & tool horizontal (+X).
+#  Positive J2/J3/J5 tilt "down/forward" (right-hand about +Y).
+# ==========================================================
+units("mm")
+
+P = 1          # 1 = posed assembly, 0 = every link in its own joint frame (for the simulator .glb)
+t1 = 30
+t2 = 25
+t3 = 35
+t4 = 0
+t5 = 60
+t6 = 0
+w = 34         # gripper opening, mm (0..60)
+
+D1 = 180
+L2 = 200
+L3 = 200
+A4 = 120
+D6 = 60
+d = pi / 180
+
+def C1(m) = m | rot(0, 0, t1 * P)
+def C2(m) = m | rot(0, t2 * P, 0) | move(0, 0, D1 * P) | rot(0, 0, t1 * P)
+def C3(m) = m | rot(0, t3 * P, 0) | move(0, 0, L2 * P) | rot(0, t2 * P, 0) | move(0, 0, D1 * P) | rot(0, 0, t1 * P)
+def C4(m) = m | rot(t4 * P, 0, 0) | move(A4 * P, 0, 0) | rot(0, t3 * P, 0) | move(0, 0, L2 * P) | rot(0, t2 * P, 0) | move(0, 0, D1 * P) | rot(0, 0, t1 * P)
+def C5(m) = m | rot(0, t5 * P, 0) | move((L3 - A4) * P, 0, 0) | rot(t4 * P, 0, 0) | move(A4 * P, 0, 0) | rot(0, t3 * P, 0) | move(0, 0, L2 * P) | rot(0, t2 * P, 0) | move(0, 0, D1 * P) | rot(0, 0, t1 * P)
+def C6(m) = m | rot(t6 * P, 0, 0) | rot(0, t5 * P, 0) | move((L3 - A4) * P, 0, 0) | rot(t4 * P, 0, 0) | move(A4 * P, 0, 0) | rot(0, t3 * P, 0) | move(0, 0, L2 * P) | rot(0, t2 * P, 0) | move(0, 0, D1 * P) | rot(0, 0, t1 * P)
+
+def S(t) = (1 + cos(t) / abs(cos(t))) / 2
+def stad(L, r0, r1, n=64) = [(S((i + 0.5) * 2 * pi / n) * L + (r0 + (r1 - r0) * S((i + 0.5) * 2 * pi / n)) * cos((i + 0.5) * 2 * pi / n), (r0 + (r1 - r0) * S((i + 0.5) * 2 * pi / n)) * sin((i + 0.5) * 2 * pi / n)) for i in range(n)]
+def ringz(n, r, z, a0=0) = [(r * cos(a0 * d + 2 * pi * i / n), r * sin(a0 * d + 2 * pi * i / n), z) for i in range(n)]
+
+# domed joint cap profile (axis +Z, base at z=0)
+def dome(r, h) = revolve([(0, 0), (r, 0), (r, h * 0.35), (r * 0.9, h * 0.7), (r * 0.62, h * 0.95), (0, h)], segs=64)
+
+# ==========================================================
+#  LINK 0 — base (static)
+# ==========================================================
+base_plate = cyl(108, 10, z0=0, segs=72) | bevel(top_rim, 3, segs=3) | group("link0")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+base_screws = cyl(5.5, 3, at=ringz(4, 94, 10, 45), z0=10) | cut(cyl(2.5, 10, segs=6), at=ringz(4, 94, 12, 45)) | group("link0")
+  | mat("steel", color=(0.62, 0.64, 0.67), metallic=0.95, roughness=0.22)
+base_body = revolve([(0, 9), (92, 9), (92, 13), (84, 18), (70, 34), (64, 62), (62, 92), (0, 92)], segs=72) | group("link0")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+base_seam = pipe(62.5, 45, 4, z0=92, segs=72) | group("link0")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+base_led = torus(63, 1.4) | move(0, 0, 94) | group("link0")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+base_connector = cyl(9, 14, axis=x, at=(-68, 0, 38)) | add(cyl(11, 4, segs=6, axis=x, at=(-73, 0, 38))) | group("link0")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+base_badge = box(2, 34, 12, at=(66.2, 0, 50)) | group("link0")
+  | mat("glass_black", color=(0.03, 0.04, 0.05), metallic=0.2, roughness=0.12)
+base_badge_led = box(1, 6, 3, at=(67.6, -10, 50)) | group("link0")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+
+# ==========================================================
+#  LINK 1 — J1 turret + shoulder
+# ==========================================================
+j1_housing = C1(revolve([(0, 96), (62, 96), (62, 122), (57, 130), (44, 132), (0, 132)], segs=72)) | group("link1")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+shoulder_column = C1(cyl(41, 54, z0=128, segs=48) | add(cyl(48, 90, axis=y, at=(0, 0, D1), segs=64) | bevel(outer_rim, 4, segs=3))) | group("link1")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+j2_cap = C1(dome(44, 16) | rot(90, 0, 0) | move(0, -44, D1)) | group("link1")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+j2_led = C1(torus(44.5, 1.3) | rot(90, 0, 0) | move(0, -46, D1)) | group("link1")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+
+# ==========================================================
+#  LINK 2 — upper arm (along +Z, side plane y = 70)
+# ==========================================================
+upper_arm = C2(extrude2d(stad(L2, 46, 38), -20, 20) | bevel(top_rim, 6, segs=4) | bevel(bottom_rim, 6, segs=4)
+  | rot(90, 0, 0) | rot(0, -90, 0) | move(0, 70, 0)) | group("link2")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+shoulder_cap = C2(dome(38, 12) | rot(-90, 0, 0) | move(0, 89, 0)) | group("link2")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+elbow_cap = C2(dome(32, 11) | rot(-90, 0, 0) | move(0, 89, L2)) | group("link2")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+upper_arm_leds = C2(torus(38.5, 1.2) | rot(-90, 0, 0) | move(0, 90, 0) | add(torus(32.5, 1.2) | rot(-90, 0, 0) | move(0, 90, L2))) | group("link2")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+upper_arm_label = C2(text3d("FORMA 6", height=13, depth=1.2) | rot(90, 0, 0) | rot(0, 0, 180) | rot(0, 90, 0)
+  | align(x, center, 0) | align(z, center, 100) | align(y, min, 89.4)) | group("link2")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+
+# ==========================================================
+#  LINK 3 — forearm (along +X, plane y = 0)
+# ==========================================================
+elbow_hub = C3(cyl(40, 86, axis=y, at=(0, 3, 0), segs=64) | bevel(outer_rim, 4, segs=3)) | group("link3")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+forearm = C3(cone(33, 28.5, A4 - 2, z0=0, segs=64) | rot(0, 90, 0)
+  | add(dome(33, 40) | rot(0, -90, 0))) | group("link3")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+elbow_inner_cap = C3(dome(30, 8) | rot(90, 0, 0) | move(0, -40, 0)) | group("link3")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+j4_seam = C3(cyl(28.6, 4, axis=x, at=(A4 - 1, 0, 0), segs=64)) | group("link3")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+j4_led = C3(torus(28.8, 1.0) | rot(0, 90, 0) | move(A4 - 1, 0, 0)) | group("link3")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+
+# ==========================================================
+#  LINK 4 — J4 roll: wrist tube + fork (wrist centre at x = L3-A4)
+# ==========================================================
+_W = L3 - A4
+wrist_fork = C4(cone(28.5, 26, 38, z0=1, segs=64) | rot(0, 90, 0)
+  | add(box(14, 62, 44, at=(40, 0, 0)) | bevel(vertical, 6, segs=3))
+  | add(box(_W - 38, 8, 44, at=((_W + 38) / 2, 27, 0))) | add(box(_W - 38, 8, 44, at=((_W + 38) / 2, -27, 0)))
+  | add(cyl(22, 8, axis=y, at=(_W, 27, 0), segs=48)) | add(cyl(22, 8, axis=y, at=(_W, -27, 0), segs=48))) | group("link4")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+wrist_fork_caps = C4(cyl(15, 2.5, axis=y, at=[(_W, 32, 0), (_W, -32, 0)], segs=48)) | group("link4")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+
+# ==========================================================
+#  LINK 5 — J5 pitch: wrist body (origin = wrist centre)
+# ==========================================================
+wrist_body = C5(cyl(20, 40, axis=y, segs=48) | add(cone(20, 19, 50, z0=0, segs=48) | rot(0, 90, 0))) | group("link5")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+
+# ==========================================================
+#  LINK 6 — J6 flange + parallel gripper (TCP at x = D6 + 90)
+# ==========================================================
+tool_flange = C6(cyl(22, 8, axis=x, at=(D6 - 4, 0, 0), segs=48) | cut(cyl(2, 10, axis=x), at=[(D6, 15 * cos(i * 60 * d), 15 * sin(i * 60 * d)) for i in range(6)])) | group("link6")
+  | mat("steel", color=(0.62, 0.64, 0.67), metallic=0.95, roughness=0.22)
+flange_led = C6(torus(19.5, 1.0) | rot(0, 90, 0) | move(D6 - 9, 0, 0)) | group("link6")
+  | mat("led_teal", color=(0.25, 0.95, 0.85), emissive=(0.25, 0.95, 0.85), emissive_strength=2.5)
+gripper_body = C6(cyl(24, 6, axis=x, at=(D6 + 3, 0, 0), segs=48)
+  | add(box(34, 84, 46, at=(D6 + 23, 0, 0)) | bevel(vertical, 8, segs=3))) | group("link6")
+  | mat("pearl_white", color=(0.93, 0.93, 0.91), metallic=0.08, roughness=0.32)
+gripper_rail = C6(box(4, 86, 18, at=(D6 + 42, 0, 0))) | group("link6")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+
+_fing = extrude2d([(D6 + 44, 2), (D6 + 104, 2), (D6 + 104, 7), (D6 + 70, 12), (D6 + 44, 12)], -9, 9)
+  | add(box(12, 14, 24, at=(D6 + 50, 7, 0)))
+_pad = box(30, 2, 16, at=(D6 + 89, 1, 0))
+finger_left = C6(_fing | move(0, w / 2 * P, 0)) | group("finger_l")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+pad_left = C6(_pad | move(0, w / 2 * P, 0)) | group("finger_l")
+  | mat("rubber", color=(0.32, 0.34, 0.36), metallic=0.0, roughness=0.9)
+finger_right = C6(_fing | scale(1, -1, 1) | move(0, -w / 2 * P, 0)) | group("finger_r")
+  | mat("graphite", color=(0.15, 0.16, 0.18), metallic=0.35, roughness=0.5)
+pad_right = C6(_pad | scale(1, -1, 1) | move(0, -w / 2 * P, 0)) | group("finger_r")
+  | mat("rubber", color=(0.32, 0.34, 0.36), metallic=0.0, roughness=0.9)
